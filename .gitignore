@@ -1,0 +1,38 @@
+# Python 虚拟环境
+.venv/
+venv/
+
+# Python 缓存文件
+__pycache__/
+*.pyc
+*.pyo
+
+# Mac 系统文件
+.DS_Store
+
+# 大型模型权重
+openclip.npz
+
+# 自动生成的特征缓存
+cache/
+
+# 自动生成的柱状图
+charts/
+test_scores.png
+
+# 原始代码备份
+*.bak
+
+# 实验报告截图
+screenshots/
+
+# 编辑器配置
+.vscode/
+.idea/
+# Private/local course assets
+demo_data/
+data.csv
+.env
+.env.*
+*.pem
+*.key

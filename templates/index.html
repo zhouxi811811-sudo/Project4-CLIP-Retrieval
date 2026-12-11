@@ -1,0 +1,786 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CLIP 图文检索系统</title>
+
+    <style>
+        /* =========================
+           1. 全局网页样式
+        ========================= */
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #1e293b;
+            font-family: -apple-system, BlinkMacSystemFont,
+                         "PingFang SC", Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 30px 24px;
+        }
+
+        /* =========================
+           2. 顶部标题区域
+        ========================= */
+
+        header {
+            padding: 36px;
+            border-radius: 18px;
+            color: white;
+            background: linear-gradient(
+                135deg, #14294b, #2456a6
+            );
+            margin-bottom: 24px;
+        }
+
+        header h1 {
+            font-size: 34px;
+            margin: 12px 0;
+        }
+
+        header p {
+            color: #cbdcf5;
+            line-height: 1.6;
+        }
+
+        .eyebrow {
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: #b5d4ff;
+        }
+
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .tag {
+            padding: 7px 12px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.12);
+            font-size: 12px;
+        }
+
+        /* =========================
+           3. 项目统计信息
+        ========================= */
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat {
+            background: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 30px;
+            color: #2456a6;
+        }
+
+        .stat span {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        /* =========================
+           4. 搜索区域
+        ========================= */
+
+        .search-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: white;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            margin-bottom: 24px;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 21px;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 20px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #2563eb;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 18px 10px;
+            border: 1px dashed #94a3b8;
+            border-radius: 8px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 15px;
+            padding: 13px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            background: #94a3b8;
+            cursor: wait;
+        }
+
+        #preview {
+            display: none;
+            max-width: 100%;
+            max-height: 220px;
+            object-fit: contain;
+            margin: 15px auto 0;
+            border-radius: 8px;
+        }
+
+        /* =========================
+           5. 加载与错误提示
+        ========================= */
+
+        #status {
+            display: none;
+            padding: 15px;
+            background: #dbeafe;
+            color: #1e40af;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+
+        #status.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        /* =========================
+           6. 检索结果卡片
+        ========================= */
+
+        #results {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+
+        .result-card {
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        .rank {
+            display: inline-block;
+            background: #eff6ff;
+            color: #1d4ed8;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .result-card img {
+            width: 100%;
+            height: 190px;
+            object-fit: contain;
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+
+        .score {
+            font-size: 25px;
+            font-weight: bold;
+            color: #2456a6;
+            margin: 12px 0 4px;
+        }
+
+        .record-id {
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .headline {
+            font-size: 16px;
+            line-height: 1.6;
+            font-weight: bold;
+        }
+
+        .caption {
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.8;
+            overflow-wrap: anywhere;
+        }
+
+        .empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #94a3b8;
+            padding: 40px 15px;
+        }
+
+        /* =========================
+           7. 柱状图区域
+        ========================= */
+
+        #chart img {
+            display: block;
+            width: 100%;
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .note {
+            font-size: 13px;
+            color: #64748b;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        footer {
+            text-align: center;
+            padding: 15px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        /* 手机屏幕适配 */
+        @media (max-width: 750px) {
+
+            .search-grid,
+            #results {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 15px;
+            }
+
+            header {
+                padding: 24px;
+            }
+
+            header h1 {
+                font-size: 25px;
+            }
+        }
+    </style>
+</head>
+
+
+<body>
+
+<div class="container">
+
+    <!-- 顶部标题 -->
+
+    <header>
+        <div class="eyebrow">
+            MULTIMODAL AI · PROJECT 04
+        </div>
+
+        <h1>CLIP 图文检索系统</h1>
+
+        <p>连接视觉与语言，探索跨模态语义检索</p>
+
+        <div class="tags">
+            <span class="tag">NumPy</span>
+            <span class="tag">OpenCLIP</span>
+            <span class="tag">FastAPI</span>
+            <span class="tag">Matplotlib</span>
+        </div>
+    </header>
+
+
+    <!-- 项目基本信息 -->
+
+    <div class="stats">
+
+        <div class="stat">
+            <strong>10</strong>
+            <span>图库记录</span>
+        </div>
+
+        <div class="stat">
+            <strong>512</strong>
+            <span>特征维度</span>
+        </div>
+
+        <div class="stat">
+            <strong>2</strong>
+            <span>检索模式</span>
+        </div>
+
+    </div>
+
+
+    <!-- 双向搜索区域 -->
+
+    <div class="search-grid">
+
+        <section class="panel">
+
+            <h2>文字搜图片</h2>
+
+            <div class="subtitle">
+                Text-to-Image Retrieval
+            </div>
+
+            <input
+                type="text"
+                id="text-query"
+                placeholder="例如：a panda 或 a museum"
+            >
+
+            <button onclick="searchText()">
+                搜索图片
+            </button>
+
+        </section>
+
+
+        <section class="panel">
+
+            <h2>图片搜文字</h2>
+
+            <div class="subtitle">
+                Image-to-Text Retrieval
+            </div>
+
+            <input
+                type="file"
+                id="image-query"
+                accept="image/*"
+                onchange="previewImage()"
+            >
+
+            <img id="preview" alt="上传图片预览">
+
+            <button onclick="searchImage()">
+                搜索文字
+            </button>
+
+        </section>
+
+    </div>
+
+
+    <!-- 状态提示 -->
+
+    <div id="status" role="status" aria-live="polite"></div>
+
+
+    <!-- 检索结果 -->
+
+    <section class="panel">
+
+        <h2>Top 3 检索结果</h2>
+
+        <div class="subtitle" id="result-subtitle">
+            按照余弦相似度从高到低排列
+        </div>
+
+        <div id="results">
+            <div class="empty">
+                请输入文字或上传图片以开始检索
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- Matplotlib 柱状图 -->
+
+    <section class="panel">
+
+        <h2>相似度分数分析</h2>
+
+        <div class="subtitle">
+            Similarity Score Distribution
+        </div>
+
+        <div id="chart">
+            <div class="empty">
+                完成检索后将自动生成柱状图
+            </div>
+        </div>
+
+        <p class="note">
+            分数为归一化特征的余弦相似度，
+            不代表正确概率或模型准确率。
+        </p>
+
+    </section>
+
+
+    <footer>
+        Python Project 4 · NumPy-based Multimodal Retrieval
+    </footer>
+
+</div>
+
+
+<script>
+
+    // =========================
+    // 1. 页面状态管理
+    // =========================
+
+    let busy = false;
+
+    function setLoading(loading) {
+
+        busy = loading;
+
+        document.querySelectorAll("button")
+            .forEach(button => {
+                button.disabled = loading;
+            });
+    }
+
+
+    function showStatus(message, isError = false) {
+
+        const status = document.getElementById("status");
+
+        status.style.display = "block";
+        status.textContent = message;
+
+        status.className = isError ? "error" : "";
+    }
+
+
+    // =========================
+    // 2. 图片上传预览
+    // =========================
+
+    let previewURL = null;
+
+    function previewImage() {
+
+        const file = document
+            .getElementById("image-query").files[0];
+
+        const preview = document.getElementById("preview");
+
+        if (previewURL) {
+            URL.revokeObjectURL(previewURL);
+            previewURL = null;
+        }
+
+        if (!file) {
+            preview.removeAttribute("src");
+            preview.style.display = "none";
+            return;
+        }
+
+        previewURL = URL.createObjectURL(file);
+        preview.src = previewURL;
+        preview.style.display = "block";
+    }
+
+
+    // =========================
+    // 3. 文字搜图片
+    // =========================
+
+    async function searchText() {
+
+        if (busy) return;
+
+        const query = document
+            .getElementById("text-query")
+            .value.trim();
+
+        if (!query) {
+            showStatus("请输入搜索文字", true);
+            return;
+        }
+
+        setLoading(true);
+        showStatus("正在进行文字搜图片，请稍候……");
+
+        try {
+
+            const response = await fetch(
+                "/search/text?query=" +
+                encodeURIComponent(query)
+            );
+
+            if (!response.ok) {
+                throw new Error("文字检索失败，请检查后端");
+            }
+
+            const data = await response.json();
+
+            renderResults(data, "text");
+
+            showStatus("文字检索完成：" + query);
+
+        } catch (error) {
+
+            showStatus(error.message, true);
+
+        } finally {
+
+            setLoading(false);
+        }
+    }
+
+
+    // =========================
+    // 4. 图片搜文字
+    // =========================
+
+    async function searchImage() {
+
+        if (busy) return;
+
+        const file = document
+            .getElementById("image-query").files[0];
+
+        if (!file) {
+            showStatus("请先选择一张图片", true);
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            showStatus("图片不能超过10MB", true);
+            return;
+        }
+
+        // 将上传图片放入表单数据
+        const formData = new FormData();
+
+        formData.append("file", file);
+
+        setLoading(true);
+        showStatus("正在进行图片搜文字，请稍候……");
+
+        try {
+
+            const response = await fetch(
+                "/search/image",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+            if (!response.ok) {
+
+                const errorData = await response
+                    .json()
+                    .catch(() => ({}));
+
+                throw new Error(
+                    typeof errorData.detail === "string"
+                    ? errorData.detail
+                    : "图片检索失败，请检查后端"
+                );
+            }
+
+            const data = await response.json();
+
+            renderResults(data, "image");
+
+            showStatus("图片检索完成：" + file.name);
+
+        } catch (error) {
+
+            showStatus(error.message, true);
+
+        } finally {
+
+            setLoading(false);
+        }
+    }
+
+
+    // =========================
+    // 5. 创建网页元素的辅助函数
+    // =========================
+
+    function createElement(tag, className, text) {
+
+        const element = document.createElement(tag);
+
+        element.className = className;
+
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+
+        return element;
+    }
+
+
+    // =========================
+    // 6. 展示 Top 3 检索结果
+    // =========================
+
+    function renderResults(data, mode) {
+
+        const results = document.getElementById("results");
+
+        const subtitle = document
+            .getElementById("result-subtitle");
+
+        results.replaceChildren();
+
+        subtitle.textContent = mode === "text"
+            ? "文字搜图片 · Top 3"
+            : "图片搜文字 · Top 3";
+
+        data.results.forEach((item, index) => {
+
+            // 创建结果卡片
+            const card = createElement(
+                "article", "result-card"
+            );
+
+            // 检索排名
+            card.appendChild(createElement(
+                "div", "rank", "TOP " + (index + 1)
+            ));
+
+            // 文字搜图片时展示匹配图片
+            if (mode === "text") {
+
+                const filename = item.image.split("/").pop();
+
+                const image = document.createElement("img");
+
+                image.src = "/gallery/" +
+                            encodeURIComponent(filename);
+
+                image.alt = item.headline;
+
+                card.appendChild(image);
+            }
+
+            // 图库记录编号
+            card.appendChild(createElement(
+                "p",
+                "record-id",
+                "图库记录 #" + (item.index + 1)
+            ));
+
+            // 相似度分数
+            card.appendChild(createElement(
+                "div",
+                "score",
+                Number(item.score).toFixed(4)
+            ));
+
+            card.appendChild(createElement(
+                "div", "record-id", "Cosine Similarity"
+            ));
+
+            // 新闻标题
+            card.appendChild(createElement(
+                "p", "headline", item.headline
+            ));
+
+            // 图片对应的文字描述
+            card.appendChild(createElement(
+                "p", "caption", item.caption
+            ));
+
+            results.appendChild(card);
+        });
+
+
+        // =========================
+        // 7. 显示 Matplotlib 柱状图
+        // =========================
+
+        const chart = document.getElementById("chart");
+
+        chart.replaceChildren();
+
+        if (data.chart) {
+
+            const chartImage = document.createElement("img");
+
+            chartImage.src = data.chart;
+            chartImage.alt = "图文检索相似度柱状图";
+
+            chart.appendChild(chartImage);
+
+        } else {
+
+            chart.appendChild(createElement(
+                "p", "empty", "未返回柱状图"
+            ));
+        }
+    }
+
+
+    // =========================
+    // 8. 支持按回车键搜索
+    // =========================
+
+    document.getElementById("text-query")
+        .addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter") {
+                searchText();
+            }
+        });
+
+</script>
+
+</body>
+</html>
